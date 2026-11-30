@@ -1,0 +1,1888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSE1010: Code Compass</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --duo-green: #58CC02;
+      --duo-green-dark: #46A302;
+      --duo-blue: #1CB0F6;
+      --duo-blue-dark: #1899D6;
+      --duo-amber: #FF9600;
+      --duo-amber-dark: #CC7800;
+      --duo-rust: #CE422B;
+      --duo-rust-dark: #9E301E;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F7F9FA;
+      color: #1F2937;
+      overflow-x: hidden;
+    }
+
+    code, pre, textarea.code-editor {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Tactile 3D Buttons */
+    .btn-3d {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+      user-select: none;
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--btn-shadow, #374151) !important;
+    }
+    .btn-3d:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-green {
+      background-color: var(--duo-green);
+      color: #FFFFFF;
+      --btn-shadow: var(--duo-green-dark);
+      box-shadow: 0 4px 0 var(--duo-green-dark);
+    }
+    .btn-green:hover:not(:disabled) { filter: brightness(1.04); }
+
+    .btn-blue {
+      background-color: var(--duo-blue);
+      color: #FFFFFF;
+      --btn-shadow: var(--duo-blue-dark);
+      box-shadow: 0 4px 0 var(--duo-blue-dark);
+    }
+    .btn-blue:hover:not(:disabled) { filter: brightness(1.04); }
+
+    .btn-slate {
+      background-color: #FFFFFF;
+      color: #374151;
+      border: 2px solid #E5E7EB;
+      --btn-shadow: #D1D5DB;
+      box-shadow: 0 4px 0 #D1D5DB;
+    }
+    .btn-slate:hover:not(:disabled) { background-color: #F9FAFB; }
+
+    /* Winding Path Nodes */
+    .path-node {
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .path-node:hover:not(.node-locked) {
+      transform: scale(1.07);
+    }
+    .path-node:active:not(.node-locked) {
+      transform: scale(0.97) translateY(3px);
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.22); opacity: 0; }
+      100% { transform: scale(1.22); opacity: 0; }
+    }
+    .active-pulse::before {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 9999px;
+      border: 4px solid currentColor;
+      animation: pulseRing 2s infinite;
+      pointer-events: none;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #1E293B; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748B; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header id="app-header" class="hidden sticky top-0 z-40 bg-white border-b-2 border-slate-200 px-3 sm:px-6 py-3 shadow-xs">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand / Return to Path -->
+      <button onclick="navigateTo('path')" class="flex items-center gap-2.5 text-left group focus:outline-none">
+        <div class="w-10 h-10 rounded-2xl bg-[#58CC02] flex items-center justify-center text-white font-black text-xl shadow-[0_3px_0_#46A302] group-hover:scale-105 transition-transform">
+          🧭
+        </div>
+        <div>
+          <div class="font-extrabold text-slate-800 text-base sm:text-lg leading-tight tracking-tight">
+            Code Compass <span class="text-[#1CB0F6]">CSE1010</span>
+          </div>
+          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider hidden sm:block">
+            Read Code Before Writing Code
+          </div>
+        </div>
+      </button>
+
+      <!-- Student Metrics & Controls -->
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <div class="flex items-center gap-1.5 bg-amber-50 border-2 border-amber-200 text-amber-700 px-3 py-1.5 rounded-2xl font-extrabold text-xs sm:text-sm" title="Experience Points">
+          <span>⚡</span>
+          <span id="header-xp">0 XP</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 bg-emerald-50 border-2 border-emerald-200 text-emerald-700 px-3 py-1.5 rounded-2xl font-extrabold text-xs sm:text-sm" title="Completed Lessons">
+          <span>🏆</span>
+          <span id="header-completed">0/15</span>
+        </div>
+
+        <button onclick="openSyncModal()" class="btn-3d btn-slate px-3 py-1.5 rounded-2xl font-bold text-xs sm:text-sm flex items-center gap-1.5" title="Transfer progress between devices">
+          <span>🔄</span>
+          <span class="hidden md:inline">Sync Save</span>
+        </button>
+
+        <button onclick="logoutStudent()" class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-2xl font-semibold text-xs transition-colors max-w-[160px] sm:max-w-[210px]" title="Switch student email">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          <span id="header-email" class="truncate">student@school.ca</span>
+          <span class="text-slate-400 ml-0.5">✕</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN APPLICATION AREA -->
+  <main class="flex-1 flex flex-col">
+
+    <!-- 1. STUDENT SIGN-IN VIEW -->
+    <section id="view-login" class="flex-1 flex items-center justify-center p-4 sm:p-6">
+      <div class="max-w-lg w-full bg-white rounded-3xl border-2 border-slate-200 shadow-xl p-6 sm:p-10">
+        <div class="flex justify-center mb-5">
+          <div class="w-16 h-16 rounded-3xl bg-[#58CC02] flex items-center justify-center text-white font-black text-3xl shadow-[0_5px_0_#46A302]">
+            🧭
+          </div>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-black text-center text-slate-800 tracking-tight mb-2">
+          CSE1010: Code Compass
+        </h1>
+        <p class="text-center text-slate-500 font-medium text-sm sm:text-base mb-6">
+          15 interactive 1-hour modules. Master <span class="text-slate-800 font-bold">reading & tracing code</span> across Python, JavaScript, and Rust before writing your own algorithms.
+        </p>
+
+        <!-- Language Arcs Overview -->
+        <div class="grid grid-cols-3 gap-2.5 mb-7 text-center">
+          <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-2.5">
+            <div class="font-extrabold text-sky-800 text-xs">Lessons 1–5</div>
+            <div class="text-[11px] font-semibold text-sky-600">Python</div>
+          </div>
+          <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-2.5">
+            <div class="font-extrabold text-amber-800 text-xs">Lessons 6–10</div>
+            <div class="text-[11px] font-semibold text-amber-600">JavaScript</div>
+          </div>
+          <div class="bg-orange-50 border-2 border-orange-200 rounded-2xl p-2.5">
+            <div class="font-extrabold text-orange-800 text-xs">Lessons 11–15</div>
+            <div class="text-[11px] font-semibold text-orange-600">Rust</div>
+          </div>
+        </div>
+
+        <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+          <div>
+            <label for="student-email-input" class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+              School Email Address
+            </label>
+            <input
+              id="student-email-input"
+              type="email"
+              required
+              placeholder="username@school.ca"
+              class="w-full px-4 py-3.5 rounded-2xl border-2 border-slate-200 focus:border-[#1CB0F6] focus:outline-none font-semibold text-slate-800 text-base transition-colors"
+            />
+            <p class="text-xs text-slate-400 mt-1.5">
+              Saves your progress locally and stamps your verifiable completion badges.
+            </p>
+          </div>
+
+          <button type="submit" class="w-full btn-3d btn-green py-3.5 px-6 rounded-2xl font-extrabold text-base tracking-wide uppercase">
+            Start Learning Path →
+          </button>
+        </form>
+
+        <div class="mt-6 pt-5 border-t-2 border-slate-100 flex items-center justify-between text-xs">
+          <span class="text-slate-400 font-medium">Switching devices?</span>
+          <button type="button" onclick="openSyncModal(true)" class="text-[#1CB0F6] hover:underline font-extrabold">
+            Restore from Save Code
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. WINDING CURRICULUM PATH VIEW -->
+    <section id="view-path" class="hidden flex-1 max-w-3xl w-full mx-auto px-4 py-8">
+      <div class="bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-6 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
+        <div>
+          <span class="inline-block px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-xs uppercase tracking-wider mb-2">
+            Alberta CSE1010 Curriculum
+          </span>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-800">Your Learning Path</h2>
+          <p class="text-sm text-slate-500 font-medium mt-0.5">
+            Complete all 5 checkpoints in each lesson to unlock the next module and earn your badge.
+          </p>
+        </div>
+        <button onclick="openOutcomesModal()" class="btn-3d btn-slate px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm shrink-0">
+          📋 Course Outcomes
+        </button>
+      </div>
+
+      <div id="curriculum-path-container" class="space-y-12 pb-16">
+        <!-- Populated dynamically after parsing lessons.md -->
+      </div>
+    </section>
+
+    <!-- 3. INTERACTIVE 5-STEP LESSON WORKSPACE -->
+    <section id="view-lesson" class="hidden flex-1 flex flex-col max-w-4xl w-full mx-auto px-3 sm:px-6 py-5">
+      <!-- Segmented Top Progress Bar -->
+      <div class="flex items-center gap-3 sm:gap-4 mb-5">
+        <button onclick="navigateTo('path')" class="w-10 h-10 rounded-2xl bg-white border-2 border-slate-200 hover:bg-slate-100 flex items-center justify-center font-extrabold text-slate-500 shrink-0" title="Back to Learning Path">
+          ✕
+        </button>
+
+        <div class="flex-1 grid grid-cols-5 gap-2" id="lesson-step-bars"></div>
+
+        <span id="lesson-lang-pill" class="px-3 py-1 rounded-xl font-extrabold text-xs uppercase tracking-wider shrink-0">
+          Python
+        </span>
+      </div>
+
+      <!-- Lesson Header & Step Pills -->
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400" id="lesson-kicker"></div>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-800" id="lesson-title"></h2>
+        </div>
+
+        <div class="flex items-center gap-1.5" id="step-pills-container"></div>
+      </div>
+
+      <!-- Checkpoint Content Card -->
+      <div id="checkpoint-container" class="flex-1 bg-white rounded-3xl border-2 border-slate-200 shadow-xs p-5 sm:p-7 flex flex-col"></div>
+    </section>
+
+  </main>
+
+  <!-- SYNC / TRANSFER SAVE MODAL -->
+  <div id="sync-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl border-2 border-slate-200 max-w-lg w-full p-6 sm:p-7 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-xl font-black text-slate-800 flex items-center gap-2">
+          <span>🔄</span> Cross-Device Save Sync
+        </h3>
+        <button onclick="closeSyncModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+      </div>
+
+      <p class="text-sm text-slate-600 mb-4">
+        Copy your portable <strong>Save Code</strong> below to transfer your progress between a school computer and your phone—no server login required.
+      </p>
+
+      <div id="sync-export-section" class="mb-5">
+        <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+          Your Current Save Code
+        </label>
+        <div class="flex gap-2">
+          <input id="sync-export-code" type="text" readonly class="flex-1 bg-slate-100 border-2 border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs font-mono text-slate-700 select-all" />
+          <button onclick="copySyncCode()" class="btn-3d btn-blue px-4 py-2.5 rounded-2xl font-extrabold text-xs shrink-0">
+            Copy
+          </button>
+        </div>
+        <p id="sync-copy-feedback" class="text-xs font-bold text-emerald-600 mt-1.5 hidden">
+          ✓ Copied to clipboard!
+        </p>
+      </div>
+
+      <div class="pt-4 border-t-2 border-slate-100">
+        <label for="sync-import-input" class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+          Paste a Save Code to Restore
+        </label>
+        <textarea id="sync-import-input" rows="2" placeholder="Paste your CSE10-... save code here..." class="w-full bg-white border-2 border-slate-200 focus:border-[#1CB0F6] focus:outline-none rounded-2xl p-3 text-xs font-mono text-slate-800 mb-3"></textarea>
+        <div id="sync-import-feedback" class="text-xs font-bold mb-2 hidden"></div>
+        <button onclick="importSyncCode()" class="w-full btn-3d btn-green py-3 rounded-2xl font-extrabold text-sm">
+          Restore Progress
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COURSE OUTCOMES OVERVIEW MODAL -->
+  <div id="outcomes-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl border-2 border-slate-200 max-w-2xl w-full max-h-[85vh] flex flex-col p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-4 border-b-2 border-slate-100">
+        <div>
+          <h3 class="text-xl font-black text-slate-800">CSE1010 Learning Outcomes</h3>
+          <p class="text-xs text-slate-500 font-medium">Read → Trace → Predict → Modify → Write</p>
+        </div>
+        <button onclick="closeOutcomesModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+      </div>
+      <div id="outcomes-modal-body" class="overflow-y-auto py-4 space-y-3 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast-banner" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl font-semibold text-sm flex items-center gap-2.5 border border-slate-700">
+    <span id="toast-icon">ℹ️</span>
+    <span id="toast-message">Notification</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DYNAMIC MARKDOWN CURRICULUM LOADER & PARSER (./CSE1010.md)
+    // =========================================================================
+    let LESSONS = [];
+
+    async function loadCurriculumMarkdown() {
+      let markdownSource = '';
+      try {
+        const response = await fetch('./CSE1010.md', { cache: 'no-store' });
+        if (response.ok) {
+          const text = await response.text();
+          if (text && text.includes('# Lesson')) {
+            markdownSource = text;
+          }
+        }
+        LESSONS = parseLessonsMarkdown(markdownSource);
+      } catch {
+        // if no markdown file, then display a link to the GitHub repo at github.com/bevfacey/learning
+        const fallbackLink = document.createElement('a');
+        fallbackLink.href = 'https://github.com/bevfacey/learning-paths';
+        fallbackLink.target = '_blank';
+        fallbackLink.textContent = 'View on GitHub';
+        document.body.appendChild(fallbackLink);
+      }
+    }
+
+    function parseLessonsMarkdown(md) {
+      const normalized = md.replace(/\r\n/g, '\n').trim();
+      const lessonBlocks = normalized.split(/(?=^# Lesson\s+\d+:)/m).filter(b => b.trim().startsWith('# Lesson'));
+
+      return lessonBlocks.map((block, index) => {
+        const headerMatch = block.match(/^# Lesson\s+(\d+):\s*(.+)$/m);
+        const id = headerMatch ? Number(headerMatch[1]) : index + 1;
+        const title = headerMatch ? headerMatch[2].trim() : `Lesson ${id}`;
+
+        const arcRaw = extractMetaField(block, 'Arc') || (id <= 5 ? 'Python' : id <= 10 ? 'JavaScript' : 'Rust');
+        const arc = arcRaw.toLowerCase().includes('rust')
+          ? 'rust'
+          : arcRaw.toLowerCase().includes('java')
+          ? 'javascript'
+          : 'python';
+        const langLabel = arc === 'python' ? 'Python' : arc === 'javascript' ? 'JavaScript' : 'Rust';
+        const outcomes = extractMetaField(block, 'Outcomes') || 'CSE1010';
+        const subtitle = extractMetaField(block, 'Summary') || '';
+        const icon = extractMetaField(block, 'Icon') || '📘';
+
+        // Split sections by `## `
+        const sections = {};
+        const secParts = block.split(/(?=^##\s+)/m);
+        for (const part of secParts) {
+          const secHeader = part.match(/^##\s+(.+)$/m);
+          if (secHeader) {
+            sections[secHeader[1].trim().toLowerCase()] = part.slice(secHeader[0].length).trim();
+          }
+        }
+
+        const sec1 = findSection(sections, ['1. read', 'read & annotate', 'read']);
+        const sec2 = findSection(sections, ['2. predict', 'predict']);
+        const sec3 = findSection(sections, ['3. parsons', 'parsons']);
+        const sec4 = findSection(sections, ['4. spot', 'debug', 'fix']);
+        const sec5 = findSection(sections, ['5. micro', 'synthesis', 'write']);
+
+        // Parse Section 1: Read & Annotate
+        const s1Code = extractFirstCodeBlock(sec1);
+        const s1TextBeforeCode = sec1.split('```')[0].trim();
+        const briefing = s1TextBeforeCode || subtitle;
+        const noteLines = {};
+        const noteRegex = /^-\s*Line\s+(\d+):\s*(.+)$/gm;
+        let nm;
+        while ((nm = noteRegex.exec(sec1)) !== null) {
+          noteLines[Number(nm[1])] = nm[2].trim();
+        }
+        const rawCodeLines = s1Code.split('\n');
+        const codeLines = rawCodeLines.map((codeLine, idx) => ({
+          code: codeLine,
+          note: noteLines[idx + 1] || 'Inspect how this statement contributes to the program flow.'
+        }));
+
+        // Parse Section 2: Predict the Output
+        const s2Code = extractFirstCodeBlock(sec2);
+        const s2Prompt = sec2.split('```')[0].trim() || 'What will this snippet output?';
+        const options = [];
+        let correctIndex = 0;
+        const optRegex = /^-\s*\[(x|X| )\]\s*(.+)$/gm;
+        let om;
+        while ((om = optRegex.exec(sec2)) !== null) {
+          if (om[1].toLowerCase() === 'x') correctIndex = options.length;
+          options.push(om[2].trim());
+        }
+        const expMatch = sec2.match(/>\s*\*\*Explanation:\*\*\s*(.+)$/m);
+        const explanation = expMatch ? expMatch[1].trim() : 'Trace each variable step-by-step from top to bottom.';
+
+        // Parse Section 3: Parsons Problem
+        const s3Code = extractFirstCodeBlock(sec3);
+        const s3Prompt = sec3.split('```')[0].trim() || 'Arrange these lines into the valid execution order.';
+        let parsonsLines = [];
+        if (s3Code) {
+          parsonsLines = s3Code.split('\n').filter(l => l.trim().length > 0);
+        } else {
+          parsonsLines = sec3
+            .split('\n')
+            .filter(l => /^(\d+\.|-)\s+/.test(l.trim()))
+            .map(l => l.trim().replace(/^(\d+\.|-)\s+`?|`?$/g, ''));
+        }
+
+        // Parse Section 4: Spot & Fix the Bug
+        const s4Code = extractFirstCodeBlock(sec4);
+        const s4Prompt = sec4.split('```')[0].trim() || 'Fix the bug in the code below.';
+        const s4Expected = extractBulletMeta(sec4, 'Expected') || '';
+        const s4Hint = extractBulletMeta(sec4, 'Hint') || 'Check the console output and compare it with the expected target.';
+
+        // Parse Section 5: Micro-Synthesis
+        const s5Code = extractFirstCodeBlock(sec5);
+        const s5Prompt = sec5.split('```')[0].trim() || 'Write your solution below.';
+        const s5Expected = extractBulletMeta(sec5, 'Expected') || '';
+        const s5Hint = extractBulletMeta(sec5, 'Hint') || 'Review the syntax pattern from Step 1.';
+
+        return {
+          id,
+          arc,
+          langLabel,
+          title,
+          subtitle,
+          outcomes,
+          icon,
+          briefing,
+          step1_reading: {
+            prompt: 'Click any line of code below to inspect what it does.',
+            codeLines
+          },
+          step2_predict: {
+            prompt: s2Prompt,
+            snippet: s2Code,
+            options,
+            correctIndex,
+            explanation
+          },
+          step3_parsons: {
+            prompt: s3Prompt,
+            lines: parsonsLines
+          },
+          step4_debug: {
+            prompt: s4Prompt,
+            starterCode: s4Code,
+            expectedOutput: s4Expected,
+            hint: s4Hint
+          },
+          step5_write: {
+            prompt: s5Prompt,
+            starterCode: s5Code,
+            expectedOutput: s5Expected,
+            hint: s5Hint
+          }
+        };
+      });
+    }
+
+    function extractMetaField(block, key) {
+      const re = new RegExp(`^-\\s*\\*\\*${key}:\\*\\*\\s*(.+)$`, 'mi');
+      const m = block.match(re);
+      return m ? m[1].trim() : '';
+    }
+
+    function extractBulletMeta(sectionText, key) {
+      const re = new RegExp(`^-\\s*\\*\\*${key}:\\*\\*\\s*\`?([^\`\\n]+)\`?$`, 'mi');
+      const m = sectionText.match(re);
+      return m ? m[1].trim() : '';
+    }
+
+    function findSection(sectionsMap, prefixes) {
+      for (const [key, val] of Object.entries(sectionsMap)) {
+        if (prefixes.some(p => key.startsWith(p))) return val;
+      }
+      return '';
+    }
+
+    function extractFirstCodeBlock(text) {
+      const m = text.match(/```[a-zA-Z0-9_-]*\n([\s\S]*?)```/);
+      return m ? m[1].replace(/\n$/, '') : '';
+    }
+
+    // =========================================================================
+    // 2. STUDENT STATE & LOCAL STORAGE PERSISTENCE
+    // =========================================================================
+    const STORAGE_PREFIX = 'cse1010_compass_v1_';
+    let appState = {
+      email: '',
+      xp: 0,
+      completedLessons: [],
+      lessonProgress: {}
+    };
+
+    let currentLessonId = null;
+    let currentStepIndex = 0;
+    let selectedReadingLine = 0;
+    let selectedMcqOption = null;
+    let parsonsOrder = [];
+    let pyodideInstance = null;
+    let pyodideLoading = false;
+
+    window.onload = async () => {
+      await loadCurriculumMarkdown();
+      const lastEmail = localStorage.getItem(STORAGE_PREFIX + 'last_email');
+      if (lastEmail) {
+        loadStudentProfile(lastEmail);
+        showAuthenticatedUI();
+      } else {
+        document.getElementById('view-login').classList.remove('hidden');
+      }
+    };
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const input = document.getElementById('student-email-input');
+      const email = input.value.trim().toLowerCase();
+      if (!email) return;
+      loadStudentProfile(email);
+      localStorage.setItem(STORAGE_PREFIX + 'last_email', email);
+      showAuthenticatedUI();
+      showToast('👋', `Welcome, ${email}!`);
+    }
+
+    function loadStudentProfile(email) {
+      const raw = localStorage.getItem(STORAGE_PREFIX + 'user_' + email);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          appState = {
+            email,
+            xp: Number(parsed.xp) || 0,
+            completedLessons: Array.isArray(parsed.completedLessons) ? parsed.completedLessons : [],
+            lessonProgress: parsed.lessonProgress || {}
+          };
+        } catch {
+          resetDefaultState(email);
+        }
+      } else {
+        resetDefaultState(email);
+      }
+      saveStudentProfile();
+    }
+
+    function resetDefaultState(email) {
+      appState = {
+        email,
+        xp: 0,
+        completedLessons: [],
+        lessonProgress: { 1: 0 }
+      };
+    }
+
+    function saveStudentProfile() {
+      if (!appState.email) return;
+      localStorage.setItem(STORAGE_PREFIX + 'user_' + appState.email, JSON.stringify(appState));
+      updateHeaderUI();
+    }
+
+    function logoutStudent() {
+      localStorage.removeItem(STORAGE_PREFIX + 'last_email');
+      appState.email = '';
+      document.getElementById('app-header').classList.add('hidden');
+      document.getElementById('view-path').classList.add('hidden');
+      document.getElementById('view-lesson').classList.add('hidden');
+      document.getElementById('view-login').classList.remove('hidden');
+    }
+
+    function showAuthenticatedUI() {
+      document.getElementById('view-login').classList.add('hidden');
+      document.getElementById('app-header').classList.remove('hidden');
+      updateHeaderUI();
+      navigateTo('path');
+    }
+
+    function updateHeaderUI() {
+      document.getElementById('header-email').textContent = appState.email;
+      document.getElementById('header-xp').textContent = `${appState.xp} XP`;
+      document.getElementById('header-completed').textContent = `${appState.completedLessons.length}/${LESSONS.length || 15}`;
+    }
+
+    function navigateTo(view) {
+      document.getElementById('view-path').classList.add('hidden');
+      document.getElementById('view-lesson').classList.add('hidden');
+      if (view === 'path') {
+        document.getElementById('view-path').classList.remove('hidden');
+        renderPath();
+      } else if (view === 'lesson') {
+        document.getElementById('view-lesson').classList.remove('hidden');
+        renderLessonWorkspace();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // 3. CROSS-DEVICE SAVE SYNC MODAL
+    // =========================================================================
+    function openSyncModal(fromLogin = false) {
+      const modal = document.getElementById('sync-modal');
+      const exportSection = document.getElementById('sync-export-section');
+      document.getElementById('sync-copy-feedback').classList.add('hidden');
+      document.getElementById('sync-import-feedback').classList.add('hidden');
+      document.getElementById('sync-import-input').value = '';
+
+      if (fromLogin || !appState.email) {
+        exportSection.classList.add('hidden');
+      } else {
+        exportSection.classList.remove('hidden');
+        const payload = {
+          e: appState.email,
+          x: appState.xp,
+          c: appState.completedLessons,
+          p: appState.lessonProgress
+        };
+        const encoded = 'CSE10-' + btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+        document.getElementById('sync-export-code').value = encoded;
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function closeSyncModal() {
+      document.getElementById('sync-modal').classList.add('hidden');
+    }
+
+    function copySyncCode() {
+      const input = document.getElementById('sync-export-code');
+      input.select();
+      input.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        document.getElementById('sync-copy-feedback').classList.remove('hidden');
+      } catch {
+        showToast('⚠️', 'Select the code and press Ctrl+C / Cmd+C');
+      }
+    }
+
+    function importSyncCode() {
+      const raw = document.getElementById('sync-import-input').value.trim();
+      const fb = document.getElementById('sync-import-feedback');
+      fb.classList.remove('hidden');
+
+      try {
+        const cleaned = raw.startsWith('CSE10-') ? raw.slice(6) : raw;
+        const jsonStr = decodeURIComponent(escape(atob(cleaned)));
+        const data = JSON.parse(jsonStr);
+        if (!data.e || !Array.isArray(data.c)) throw new Error('Invalid code');
+
+        appState.email = data.e;
+        appState.xp = Number(data.x) || 0;
+        appState.completedLessons = data.c;
+        appState.lessonProgress = data.p || {};
+        localStorage.setItem(STORAGE_PREFIX + 'last_email', appState.email);
+        saveStudentProfile();
+
+        fb.className = 'text-xs font-bold mb-2 text-emerald-600';
+        fb.textContent = `✓ Restored progress for ${appState.email} (${appState.completedLessons.length}/15 lessons)!`;
+
+        setTimeout(() => {
+          closeSyncModal();
+          showAuthenticatedUI();
+        }, 700);
+      } catch {
+        fb.className = 'text-xs font-bold mb-2 text-rose-600';
+        fb.textContent = '✕ Invalid save code. Please make sure you copied the full code.';
+      }
+    }
+
+    // =========================================================================
+    // 4. WINDING LEARNING PATH & STRICT SEQUENTIAL GATING
+    // =========================================================================
+    function isLessonUnlocked(lessonId) {
+      if (lessonId === 1) return true;
+      return appState.completedLessons.includes(lessonId - 1);
+    }
+
+    function renderPath() {
+      const container = document.getElementById('curriculum-path-container');
+      const arcs = [
+        {
+          id: 'python',
+          title: 'Arc 1: Python — Foundations, Hardware & Algorithms',
+          desc: 'Lessons 1–5 • Read clean syntax to master CS concepts, von Neumann hardware, and accumulation.',
+          bannerBg: 'bg-[#1CB0F6]',
+          bannerShadow: 'shadow-[0_5px_0_#1899D6]',
+          nodeColor: 'bg-[#1CB0F6] shadow-[0_6px_0_#1899D6] text-white',
+          ringColor: 'text-[#1CB0F6]'
+        },
+        {
+          id: 'javascript',
+          title: 'Arc 2: JavaScript — Structured Programming & Core Algorithms',
+          desc: 'Lessons 6–10 • Transition to C-style braces {}, replace GOTO with control flow, and compute means & extremes.',
+          bannerBg: 'bg-[#FF9600]',
+          bannerShadow: 'shadow-[0_5px_0_#CC7800]',
+          nodeColor: 'bg-[#FF9600] shadow-[0_6px_0_#CC7800] text-white',
+          ringColor: 'text-[#FF9600]'
+        },
+        {
+          id: 'rust',
+          title: 'Arc 3: Rust — Memory, Safety & Pathways in Computing',
+          desc: 'Lessons 11–15 • Explore compiled static types, immutability, pattern matching, and career pathways.',
+          bannerBg: 'bg-[#CE422B]',
+          bannerShadow: 'shadow-[0_5px_0_#9E301E]',
+          nodeColor: 'bg-[#CE422B] shadow-[0_6px_0_#9E301E] text-white',
+          ringColor: 'text-[#CE422B]'
+        }
+      ];
+
+      const offsets = [
+        'translate-x-0',
+        'sm:translate-x-12 translate-x-6',
+        'sm:translate-x-20 translate-x-10',
+        'sm:translate-x-10 translate-x-5',
+        'sm:-translate-x-8 -translate-x-4'
+      ];
+
+      container.innerHTML = arcs.map(arc => {
+        const arcLessons = LESSONS.filter(l => l.arc === arc.id);
+        const nodesHtml = arcLessons.map((lesson, idx) => {
+          const completed = appState.completedLessons.includes(lesson.id);
+          const unlocked = isLessonUnlocked(lesson.id);
+          const stepSaved = appState.lessonProgress[lesson.id] || 0;
+
+          let nodeClasses = '';
+          let statusBadge = '';
+
+          if (completed) {
+            nodeClasses = 'bg-[#58CC02] shadow-[0_6px_0_#46A302] text-white cursor-pointer';
+            statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[11px]">✓ Completed • Badge Ready</span>`;
+          } else if (unlocked) {
+            nodeClasses = `${arc.nodeColor} active-pulse ${arc.ringColor} cursor-pointer`;
+            statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-extrabold text-[11px]">▶ Step ${Math.min(stepSaved + 1, 5)} of 5</span>`;
+          } else {
+            nodeClasses = 'bg-slate-200 shadow-[0_6px_0_#CBD5E1] text-slate-400 node-locked cursor-not-allowed';
+            statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-400 font-bold text-[11px]">🔒 Complete Lesson ${lesson.id - 1}</span>`;
+          }
+
+          return `
+            <div class="flex flex-col items-center ${offsets[idx % offsets.length]}">
+              <div class="flex items-center gap-4 max-w-md w-full bg-white p-3.5 rounded-3xl border-2 ${completed ? 'border-emerald-200' : unlocked ? 'border-slate-300 shadow-md' : 'border-slate-100 opacity-80'}">
+                <button
+                  onclick="openLesson(${lesson.id})"
+                  ${!unlocked ? 'disabled' : ''}
+                  class="path-node relative w-16 h-16 rounded-full flex items-center justify-center text-2xl shrink-0 ${nodeClasses}"
+                  aria-label="Lesson ${lesson.id}: ${escapeHtml(lesson.title)}"
+                >
+                  ${completed ? '👑' : unlocked ? lesson.icon : '🔒'}
+                </button>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2 mb-0.5">
+                    <span class="text-[11px] font-black uppercase tracking-wider text-slate-400">Lesson ${lesson.id}</span>
+                    ${statusBadge}
+                  </div>
+                  <button
+                    onclick="openLesson(${lesson.id})"
+                    ${!unlocked ? 'disabled' : ''}
+                    class="text-left font-extrabold text-slate-800 text-sm sm:text-base leading-snug hover:text-[#1CB0F6] transition-colors block truncate w-full"
+                  >
+                    ${escapeHtml(lesson.title)}
+                  </button>
+                  <p class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml(lesson.subtitle)}</p>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div>
+            <div class="${arc.bannerBg} ${arc.bannerShadow} text-white rounded-3xl p-5 sm:p-6 mb-7">
+              <h3 class="text-lg sm:text-xl font-black tracking-tight">${arc.title}</h3>
+              <p class="text-white/90 text-xs sm:text-sm font-medium mt-1">${arc.desc}</p>
+            </div>
+            <div class="space-y-5">
+              ${nodesHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 5. LESSON WORKSPACE & CHECKPOINT PROGRESSION
+    // =========================================================================
+    function openLesson(lessonId) {
+      if (!isLessonUnlocked(lessonId)) {
+        showToast('🔒', `Complete Lesson ${lessonId - 1} first to unlock this module.`);
+        return;
+      }
+      currentLessonId = lessonId;
+      const lesson = LESSONS.find(l => l.id === lessonId);
+      const savedProgress = appState.lessonProgress[lessonId] || 0;
+      const isCompleted = appState.completedLessons.includes(lessonId);
+
+      currentStepIndex = isCompleted ? 0 : Math.min(savedProgress, 4);
+      selectedReadingLine = 0;
+      selectedMcqOption = null;
+      parsonsOrder = shuffleArray([...lesson.step3_parsons.lines]);
+
+      if (lesson.arc === 'python' && !pyodideInstance && !pyodideLoading) {
+        initPyodideBackground();
+      }
+
+      navigateTo('lesson');
+    }
+
+    function renderLessonWorkspace() {
+      const lesson = LESSONS.find(l => l.id === currentLessonId);
+      if (!lesson) return;
+
+      const maxUnlocked = appState.completedLessons.includes(lesson.id)
+        ? 5
+        : (appState.lessonProgress[lesson.id] || 0);
+
+      document.getElementById('lesson-kicker').textContent = `Lesson ${lesson.id} of ${LESSONS.length} • Outcomes: ${lesson.outcomes}`;
+      document.getElementById('lesson-title').textContent = lesson.title;
+
+      const langPill = document.getElementById('lesson-lang-pill');
+      if (lesson.arc === 'python') {
+        langPill.className = 'px-3 py-1 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-sky-100 text-sky-800';
+        langPill.textContent = '🐍 Python';
+      } else if (lesson.arc === 'javascript') {
+        langPill.className = 'px-3 py-1 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-amber-100 text-amber-800';
+        langPill.textContent = '⚡ JavaScript';
+      } else {
+        langPill.className = 'px-3 py-1 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-orange-100 text-orange-800';
+        langPill.textContent = '🦀 Rust';
+      }
+
+      const stepLabels = ['1. Read', '2. Predict', '3. Order', '4. Debug', '5. Write'];
+      const barsEl = document.getElementById('lesson-step-bars');
+      barsEl.innerHTML = stepLabels.map((lbl, idx) => {
+        const done = idx < maxUnlocked || currentStepIndex === 5;
+        const active = idx === currentStepIndex;
+        let bg = 'bg-slate-200';
+        if (done) bg = 'bg-[#58CC02]';
+        else if (active) bg = 'bg-[#1CB0F6]';
+        return `<div class="h-3 rounded-full ${bg} transition-all duration-300" title="${lbl}"></div>`;
+      }).join('');
+
+      const pillsEl = document.getElementById('step-pills-container');
+      pillsEl.innerHTML = stepLabels.map((lbl, idx) => {
+        const unlocked = idx <= maxUnlocked;
+        const active = idx === currentStepIndex;
+        return `
+          <button
+            onclick="jumpToStep(${idx})"
+            ${!unlocked ? 'disabled' : ''}
+            class="px-2.5 py-1 rounded-xl text-xs font-extrabold transition-colors ${
+              active
+                ? 'bg-slate-800 text-white'
+                : unlocked
+                ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                : 'bg-slate-50 text-slate-300 cursor-not-allowed'
+            }"
+          >
+            ${lbl}
+          </button>
+        `;
+      }).join('');
+
+      const box = document.getElementById('checkpoint-container');
+      if (currentStepIndex === 0) renderStep1Reading(box, lesson);
+      else if (currentStepIndex === 1) renderStep2Predict(box, lesson);
+      else if (currentStepIndex === 2) renderStep3Parsons(box, lesson);
+      else if (currentStepIndex === 3) renderStep4Debug(box, lesson);
+      else if (currentStepIndex === 4) renderStep5Write(box, lesson);
+      else renderLessonCompleteBadge(box, lesson);
+    }
+
+    function jumpToStep(idx) {
+      const lesson = LESSONS.find(l => l.id === currentLessonId);
+      const maxUnlocked = appState.completedLessons.includes(lesson.id)
+        ? 5
+        : (appState.lessonProgress[lesson.id] || 0);
+      if (idx <= maxUnlocked) {
+        currentStepIndex = idx;
+        selectedMcqOption = null;
+        renderLessonWorkspace();
+      }
+    }
+
+    function completeCurrentStep(xpBonus = 20) {
+      const lesson = LESSONS.find(l => l.id === currentLessonId);
+      const prevMax = appState.lessonProgress[lesson.id] || 0;
+      const nextStep = currentStepIndex + 1;
+
+      if (nextStep > prevMax) {
+        appState.lessonProgress[lesson.id] = nextStep;
+        appState.xp += xpBonus;
+      }
+
+      if (nextStep >= 5 && !appState.completedLessons.includes(lesson.id)) {
+        appState.completedLessons.push(lesson.id);
+        appState.xp += 50;
+      }
+
+      saveStudentProfile();
+      currentStepIndex = nextStep;
+      selectedMcqOption = null;
+      renderLessonWorkspace();
+    }
+
+    // --- STEP 1: READ & ANNOTATE ---
+    function renderStep1Reading(container, lesson) {
+      const data = lesson.step1_reading;
+      const activeLine = data.codeLines[selectedReadingLine] || data.codeLines[0] || { code: '', note: '' };
+
+      const linesHtml = data.codeLines.map((item, idx) => {
+        const isSelected = idx === selectedReadingLine;
+        return `
+          <button
+            type="button"
+            onclick="selectReadingLine(${idx})"
+            class="w-full text-left px-3.5 py-2 rounded-xl font-mono text-xs sm:text-sm flex items-start gap-3 transition-colors ${
+              isSelected
+                ? 'bg-sky-500/25 text-white ring-2 ring-[#1CB0F6]'
+                : 'text-slate-300 hover:bg-slate-800/80'
+            }"
+          >
+            <span class="text-slate-500 select-none w-5 text-right shrink-0">${idx + 1}</span>
+            <span class="whitespace-pre-wrap break-all">${escapeHtml(item.code)}</span>
+          </button>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="bg-sky-50 border-2 border-sky-100 rounded-2xl p-4 mb-5">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-sky-700 mb-1">Concept Briefing</div>
+          <p class="text-sm text-slate-700 font-medium leading-relaxed">${escapeHtml(lesson.briefing)}</p>
+        </div>
+
+        <h3 class="text-lg font-black text-slate-800 mb-1">Step 1: Read & Inspect the Code</h3>
+        <p class="text-sm text-slate-500 mb-4">${escapeHtml(data.prompt)}</p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-6">
+          <div class="lg:col-span-3 bg-slate-900 rounded-2xl p-3.5 space-y-1 overflow-x-auto">
+            ${linesHtml}
+          </div>
+          <div class="lg:col-span-2 bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 flex flex-col justify-between">
+            <div>
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-200/70 text-amber-900 font-extrabold text-xs mb-2.5">
+                <span>🔍</span> Line ${selectedReadingLine + 1} Explanation
+              </div>
+              <p class="text-sm text-slate-800 font-semibold leading-relaxed">
+                ${escapeHtml(activeLine.note)}
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-amber-200/80 flex items-center justify-between text-xs font-bold text-amber-800">
+              <span>Line ${selectedReadingLine + 1} of ${data.codeLines.length}</span>
+              <button type="button" onclick="selectReadingLine((selectedReadingLine + 1) % ${Math.max(data.codeLines.length, 1)})" class="underline hover:text-amber-950">
+                Next Line →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-auto pt-4 border-t-2 border-slate-100 flex justify-end">
+          <button onclick="completeCurrentStep(15)" class="btn-3d btn-green px-6 py-3 rounded-2xl font-extrabold text-sm uppercase tracking-wide">
+            I Understand the Code → Next Step
+          </button>
+        </div>
+      `;
+    }
+
+    function selectReadingLine(idx) {
+      selectedReadingLine = idx;
+      renderLessonWorkspace();
+    }
+
+    // --- STEP 2: PREDICT THE OUTPUT ---
+    function renderStep2Predict(container, lesson) {
+      const data = lesson.step2_predict;
+      const optionsHtml = data.options.map((opt, idx) => {
+        const isSelected = selectedMcqOption === idx;
+        return `
+          <button
+            type="button"
+            onclick="selectMcq(${idx})"
+            class="w-full text-left p-4 rounded-2xl border-2 font-mono text-xs sm:text-sm font-semibold transition-all flex items-center gap-3 ${
+              isSelected
+                ? 'border-[#1CB0F6] bg-sky-50 text-sky-900 shadow-xs'
+                : 'border-slate-200 hover:border-slate-300 bg-white text-slate-700'
+            }"
+          >
+            <span class="w-7 h-7 rounded-xl border-2 flex items-center justify-center font-sans font-extrabold text-xs shrink-0 ${
+              isSelected ? 'border-[#1CB0F6] bg-[#1CB0F6] text-white' : 'border-slate-300 text-slate-500'
+            }">
+              ${String.fromCharCode(65 + idx)}
+            </span>
+            <span>${escapeHtml(opt)}</span>
+          </button>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <h3 class="text-lg font-black text-slate-800 mb-1">Step 2: Trace & Predict the Output</h3>
+        <p class="text-sm text-slate-500 mb-4">${escapeHtml(data.prompt)}</p>
+
+        <pre class="bg-slate-900 text-slate-100 rounded-2xl p-4 text-xs sm:text-sm overflow-x-auto mb-5 leading-relaxed">${escapeHtml(data.snippet)}</pre>
+
+        <div class="space-y-2.5 mb-5">
+          ${optionsHtml}
+        </div>
+
+        <div id="predict-feedback" class="hidden rounded-2xl p-4 text-sm font-bold mb-4"></div>
+
+        <div class="mt-auto pt-4 border-t-2 border-slate-100 flex justify-end">
+          <button onclick="checkPredictAnswer()" class="btn-3d btn-blue px-6 py-3 rounded-2xl font-extrabold text-sm uppercase tracking-wide">
+            Check Prediction
+          </button>
+        </div>
+      `;
+    }
+
+    function selectMcq(idx) {
+      selectedMcqOption = idx;
+      renderLessonWorkspace();
+    }
+
+    function checkPredictAnswer() {
+      const lesson = LESSONS.find(l => l.id === currentLessonId);
+      const data = lesson.step2_predict;
+      const fb = document.getElementById('predict-feedback');
+
+      if (selectedMcqOption === null) {
+        fb.className = 'rounded-2xl p-4 text-sm font-bold mb-4 bg-amber-50 border-2 border-amber-200 text-amber-800';
+        fb.textContent = '⚠️ Select an output option above before checking.';
+        fb.classList.remove('hidden');
+        return;
+      }
+
+      if (selectedMcqOption === data.correctIndex) {
+        fb.className = 'rounded-2xl p-4 text-sm font-bold mb-4 bg-emerald-50 border-2 border-emerald-200 text-emerald-800';
+        fb.innerHTML = `✓ Correct! ${escapeHtml(data.explanation)}`;
+        fb.classList.remove('hidden');
+        setTimeout(() => completeCurrentStep(20), 950);
+      } else {
+        fb.className = 'rounded-2xl p-4 text-sm font-bold mb-4 bg-rose-50 border-2 border-rose-200 text-rose-800';
+        fb.textContent = '✕ Not quite! Trace the variables line-by-line from top to bottom and try again.';
+        fb.classList.remove('hidden');
+      }
+    }
+
+    // --- STEP 3: PARSONS PROBLEM ---
+    function renderStep3Parsons(container, lesson) {
+      const data = lesson.step3_parsons;
+      if (!parsonsOrder || parsonsOrder.length !== data.lines.length) {
+        parsonsOrder = shuffleArray([...data.lines]);
+      }
+
+      const cardsHtml = parsonsOrder.map((line, idx) => `
+        <div class="flex items-center gap-2 bg-slate-900 text-slate-100 px-3.5 py-2.5 rounded-2xl border border-slate-700">
+          <span class="text-xs font-mono text-slate-500 w-5 shrink-0">${idx + 1}.</span>
+          <code class="flex-1 text-xs sm:text-sm whitespace-pre overflow-x-auto">${escapeHtml(line)}</code>
+          <div class="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onclick="moveParsonsLine(${idx}, -1)"
+              ${idx === 0 ? 'disabled' : ''}
+              class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-white font-bold text-xs"
+              title="Move Up"
+            >↑</button>
+            <button
+              type="button"
+              onclick="moveParsonsLine(${idx}, 1)"
+              ${idx === parsonsOrder.length - 1 ? 'disabled' : ''}
+              class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-white font-bold text-xs"
+              title="Move Down"
+            >↓</button>
+          </div>
+        </div>
+      `).join('');
+
+      container.innerHTML = `
+        <h3 class="text-lg font-black text-slate-800 mb-1">Step 3: Parsons Problem — Reorder the Algorithm</h3>
+        <p class="text-sm text-slate-500 mb-4">${escapeHtml(data.prompt)}</p>
+
+        <div class="space-y-2 mb-5">
+          ${cardsHtml}
+        </div>
+
+        <div id="parsons-feedback" class="hidden rounded-2xl p-4 text-sm font-bold mb-4"></div>
+
+        <div class="mt-auto pt-4 border-t-2 border-slate-100 flex items-center justify-between">
+          <button type="button" onclick="reshuffleParsons()" class="btn-3d btn-slate px-4 py-2.5 rounded-2xl font-bold text-xs">
+            🔀 Reshuffle
+          </button>
+          <button type="button" onclick="checkParsonsOrder()" class="btn-3d btn-blue px-6 py-3 rounded-2xl font-extrabold text-sm uppercase tracking-wide">
+            Verify Structure
+          </button>
+        </div>
+      `;
+    }
+
+    function moveParsonsLine(idx, delta) {
+      const target = idx + delta;
+      if (target < 0 || target >= parsonsOrder.length) return;
+      const temp = parsonsOrder[idx];
+      parsonsOrder[idx] = parsonsOrder[target];
+      parsonsOrder[target] = temp;
+      renderLessonWorkspace();
+    }
+
+    function reshuffleParsons() {
+      const lesson = LESSONS.find(l => l.id === currentLessonId);
+      parsonsOrder = shuffleArray([...lesson.step3_parsons.lines]);
+      renderLessonWorkspace();
+    }
+
+    function checkParsonsOrder() {
+      const lesson = LESSONS.find(l => l.id === currentLessonId);
+      const expected = lesson.step3_parsons.lines;
+      const fb = document.getElementById('parsons-feedback');
+
+      const isCorrect = parsonsOrder.every((line, i) => line === expected[i]);
+      if (isCorrect) {
+        fb.className = 'rounded-2xl p-4 text-sm font-bold mb-4 bg-emerald-50 border-2 border-emerald-200 text-emerald-800';
+        fb.textContent = '✓ Spot on! Every control structure and step is in valid logical order.';
+        fb.classList.remove('hidden');
+        setTimeout(() => completeCurrentStep(20), 850);
+      } else {
+        fb.className = 'rounded-2xl p-4 text-sm font-bold mb-4 bg-rose-50 border-2 border-rose-200 text-rose-800';
+        fb.textContent = '✕ Not quite in order yet. Check variable initialization, indentation/braces, and final output placement.';
+        fb.classList.remove('hidden');
+      }
+    }
+
+    // --- STEP 4: SPOT & FIX THE BUG ---
+    function renderStep4Debug(container, lesson) {
+      const data = lesson.step4_debug;
+      container.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <h3 class="text-lg font-black text-slate-800">Step 4: Spot & Fix the Bug</h3>
+          <span class="text-xs font-extrabold px-2.5 py-1 rounded-xl bg-slate-100 text-slate-600">
+            Expected Output: <code class="text-emerald-700">${escapeHtml(data.expectedOutput)}</code>
+          </span>
+        </div>
+        <p class="text-sm text-slate-500 mb-4">${escapeHtml(data.prompt)}</p>
+
+        <textarea id="code-editor-box" rows="8" spellcheck="false" class="code-editor w-full bg-slate-900 text-emerald-300 rounded-2xl p-4 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1CB0F6] mb-3 leading-relaxed">${escapeHtml(data.starterCode)}</textarea>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <button type="button" onclick="toggleCodeHint('debug-hint')" class="text-xs font-extrabold text-amber-600 hover:text-amber-700">
+            💡 Need a Hint?
+          </button>
+          <button type="button" onclick="resetStarterCode(true)" class="text-xs font-bold text-slate-400 hover:text-slate-600">
+            ↺ Reset Code
+          </button>
+        </div>
+
+        <div id="debug-hint" class="hidden bg-amber-50 border-2 border-amber-200 rounded-2xl p-3.5 text-xs font-semibold text-amber-900 mb-4">
+          💡 ${escapeHtml(data.hint)}
+        </div>
+
+        <div class="bg-slate-950 rounded-2xl p-4 mb-4 border border-slate-800">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+            <span>Console Output (${lesson.langLabel} Runner)</span>
+            <span id="runner-status" class="text-emerald-400">Ready</span>
+          </div>
+          <pre id="console-output" class="text-xs sm:text-sm text-slate-200 whitespace-pre-wrap min-h-[2.2rem]">Click "Run & Verify" to execute your code...</pre>
+        </div>
+
+        <div id="code-verify-feedback" class="hidden rounded-2xl p-3.5 text-sm font-bold mb-4"></div>
+
+        <div class="mt-auto pt-4 border-t-2 border-slate-100 flex justify-end">
+          <button id="run-code-btn" type="button" onclick="executeAndVerifyCode(true)" class="btn-3d btn-green px-6 py-3 rounded-2xl font-extrabold text-sm uppercase tracking-wide flex items-center gap-2">
+            <span>▶</span> Run & Verify
+          </button>
+        </div>
+      `;
+    }
+
+    // --- STEP 5: MICRO-SYNTHESIS ---
+    function renderStep5Write(container, lesson) {
+      const data = lesson.step5_write;
+      container.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <h3 class="text-lg font-black text-slate-800">Step 5: Micro-Synthesis Challenge</h3>
+          <span class="text-xs font-extrabold px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800">
+            Target Output: <code>${escapeHtml(data.expectedOutput)}</code>
+          </span>
+        </div>
+        <p class="text-sm text-slate-500 mb-4">${escapeHtml(data.prompt)}</p>
+
+        <textarea id="code-editor-box" rows="7" spellcheck="false" class="code-editor w-full bg-slate-900 text-sky-300 rounded-2xl p-4 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#58CC02] mb-3 leading-relaxed">${escapeHtml(data.starterCode)}</textarea>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <button type="button" onclick="toggleCodeHint('write-hint')" class="text-xs font-extrabold text-amber-600 hover:text-amber-700">
+            💡 Need a Hint?
+          </button>
+          <button type="button" onclick="resetStarterCode(false)" class="text-xs font-bold text-slate-400 hover:text-slate-600">
+            ↺ Reset Template
+          </button>
+        </div>
+
+        <div id="write-hint" class="hidden bg-amber-50 border-2 border-amber-200 rounded-2xl p-3.5 text-xs font-semibold text-amber-900 mb-4">
+          💡 ${escapeHtml(data.hint)}
+        </div>
+
+        <div class="bg-slate-950 rounded-2xl p-4 mb-4 border border-slate-800">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+            <span>Console Output (${lesson.langLabel} Runner)</span>
+            <span id="runner-status" class="text-emerald-400">Ready</span>
+          </div>
+          <pre id="console-output" class="text-xs sm:text-sm text-slate-200 whitespace-pre-wrap min-h-[2.2rem]">Write your solution above and click "Submit & Earn Badge"...</pre>
+        </div>
+
+        <div id="code-verify-feedback" class="hidden rounded-2xl p-3.5 text-sm font-bold mb-4"></div>
+
+        <div class="mt-auto pt-4 border-t-2 border-slate-100 flex justify-end">
+          <button id="run-code-btn" type="button" onclick="executeAndVerifyCode(false)" class="btn-3d btn-green px-6 py-3 rounded-2xl font-extrabold text-sm uppercase tracking-wide flex items-center gap-2">
+            <span>🏆</span> Submit & Earn Badge
+          </button>
+        </div>
+      `;
+    }
+
+    function toggleCodeHint(id) {
+      document.getElementById(id).classList.toggle('hidden');
+    }
+
+    function resetStarterCode(isDebug) {
+      const lesson = LESSONS.find(l => l.id === currentLessonId);
+      document.getElementById('code-editor-box').value = isDebug
+        ? lesson.step4_debug.starterCode
+        : lesson.step5_write.starterCode;
+    }
+
+    // =========================================================================
+    // 6. IN-BROWSER CODE RUNNERS (PYTHON, JAVASCRIPT, RUST)
+    // =========================================================================
+    async function executeAndVerifyCode(isDebugStep) {
+      const lesson = LESSONS.find(l => l.id === currentLessonId);
+      const expected = (isDebugStep ? lesson.step4_debug.expectedOutput : lesson.step5_write.expectedOutput).trim();
+      const userCode = document.getElementById('code-editor-box').value;
+      const outEl = document.getElementById('console-output');
+      const statusEl = document.getElementById('runner-status');
+      const fbEl = document.getElementById('code-verify-feedback');
+      const runBtn = document.getElementById('run-code-btn');
+
+      runBtn.disabled = true;
+      statusEl.textContent = 'Running...';
+      statusEl.className = 'text-amber-400';
+      fbEl.classList.add('hidden');
+
+      let result = { stdout: '', error: null };
+
+      try {
+        if (lesson.arc === 'python') {
+          result = await runPythonCode(userCode);
+        } else if (lesson.arc === 'javascript') {
+          result = runJavaScriptCode(userCode);
+        } else {
+          result = await runRustCode(userCode);
+        }
+      } catch (err) {
+        result = { stdout: '', error: err.message || String(err) };
+      }
+
+      runBtn.disabled = false;
+
+      if (result.error) {
+        statusEl.textContent = 'Error';
+        statusEl.className = 'text-rose-400';
+        outEl.textContent = result.error;
+        outEl.className = 'text-xs sm:text-sm text-rose-300 whitespace-pre-wrap min-h-[2.2rem]';
+
+        fbEl.className = 'rounded-2xl p-3.5 text-sm font-bold mb-4 bg-rose-50 border-2 border-rose-200 text-rose-800';
+        fbEl.textContent = '✕ Syntax or runtime error detected. Check the console output above and try again.';
+        fbEl.classList.remove('hidden');
+        return;
+      }
+
+      statusEl.textContent = 'Executed';
+      statusEl.className = 'text-emerald-400';
+      const cleanOut = (result.stdout || '').trim();
+      outEl.textContent = cleanOut || '(No output printed)';
+      outEl.className = 'text-xs sm:text-sm text-emerald-300 whitespace-pre-wrap min-h-[2.2rem]';
+
+      if (cleanOut === expected || cleanOut.includes(expected)) {
+        fbEl.className = 'rounded-2xl p-3.5 text-sm font-bold mb-4 bg-emerald-50 border-2 border-emerald-200 text-emerald-800';
+        fbEl.textContent = `✓ Verified! Output matches "${expected}".`;
+        fbEl.classList.remove('hidden');
+        setTimeout(() => completeCurrentStep(isDebugStep ? 25 : 30), 900);
+      } else {
+        fbEl.className = 'rounded-2xl p-3.5 text-sm font-bold mb-4 bg-amber-50 border-2 border-amber-200 text-amber-900';
+        fbEl.innerHTML = `⚠️ Output did not match.<br>Expected: <code>${escapeHtml(expected)}</code><br>Got: <code>${escapeHtml(cleanOut || '(empty)')}</code>`;
+        fbEl.classList.remove('hidden');
+      }
+    }
+
+    // --- A. Python (Pyodide + Instant Built-in Mini-Interpreter Fallback) ---
+    function initPyodideBackground() {
+      if (pyodideInstance || pyodideLoading) return;
+      pyodideLoading = true;
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js';
+      script.onload = async () => {
+        try {
+          pyodideInstance = await loadPyodide();
+        } catch {
+          pyodideInstance = null;
+        } finally {
+          pyodideLoading = false;
+        }
+      };
+      script.onerror = () => { pyodideLoading = false; };
+      document.head.appendChild(script);
+    }
+
+    async function runPythonCode(code) {
+      if (pyodideInstance) {
+        try {
+          pyodideInstance.runPython(`
+import sys, io
+sys.stdout = io.StringIO()
+sys.stderr = io.StringIO()
+`);
+          await pyodideInstance.runPythonAsync(code);
+          const stdout = pyodideInstance.runPython('sys.stdout.getvalue()');
+          const stderr = pyodideInstance.runPython('sys.stderr.getvalue()');
+          if (stderr) return { stdout, error: stderr };
+          return { stdout, error: null };
+        } catch (err) {
+          return { stdout: '', error: String(err) };
+        }
+      }
+      return runBuiltInMiniPython(code);
+    }
+
+    function runBuiltInMiniPython(code) {
+      try {
+        const lines = code.split('\n');
+        const env = {};
+        const outputs = [];
+
+        const evalExpr = (expr) => {
+          let e = expr.trim();
+          if (e.startsWith('[') && e.endsWith(']')) {
+            const inner = e.slice(1, -1).trim();
+            if (!inner) return [];
+            return splitTopLevelArgs(inner).map(part => evalExpr(part));
+          }
+          e = e.replace(/\band\b/g, '&&').replace(/\bor\b/g, '||').replace(/\bnot\b/g, '!');
+          const inMatch = e.match(/^(.+?)\s+in\s+(.+)$/);
+          if (inMatch) {
+            const left = evalExpr(inMatch[1]);
+            const right = evalExpr(inMatch[2]);
+            return Array.isArray(right) ? right.includes(left) : String(right).includes(String(left));
+          }
+          const keys = Object.keys(env);
+          const vals = Object.values(env);
+          const fn = new Function(...keys, `return (${e});`);
+          return fn(...vals);
+        };
+
+        const execBlock = (blockLines) => {
+          let i = 0;
+          while (i < blockLines.length) {
+            const rawLine = blockLines[i];
+            const stripped = rawLine.replace(/#.*$/, '').trim();
+            if (!stripped) { i++; continue; }
+
+            const indent = rawLine.search(/\S/);
+
+            const forMatch = stripped.match(/^for\s+([a-zA-Z_]\w*)\s+in\s+(.+):$/);
+            if (forMatch) {
+              const varName = forMatch[1];
+              const iterable = evalExpr(forMatch[2]);
+              const body = [];
+              i++;
+              while (i < blockLines.length) {
+                const nextRaw = blockLines[i];
+                if (!nextRaw.trim() || nextRaw.trim().startsWith('#')) { i++; continue; }
+                if (nextRaw.search(/\S/) > indent) {
+                  body.push(nextRaw);
+                  i++;
+                } else break;
+              }
+              for (const item of iterable) {
+                env[varName] = item;
+                execBlock(body);
+              }
+              continue;
+            }
+
+            const ifMatch = stripped.match(/^if\s+(.+):$/);
+            if (ifMatch) {
+              const cond = Boolean(evalExpr(ifMatch[1]));
+              const ifBody = [];
+              const elseBody = [];
+              i++;
+              while (i < blockLines.length) {
+                const nextRaw = blockLines[i];
+                if (!nextRaw.trim() || nextRaw.trim().startsWith('#')) { i++; continue; }
+                if (nextRaw.search(/\S/) > indent) {
+                  ifBody.push(nextRaw);
+                  i++;
+                } else break;
+              }
+              if (i < blockLines.length && blockLines[i].trim() === 'else:') {
+                i++;
+                while (i < blockLines.length) {
+                  const nextRaw = blockLines[i];
+                  if (!nextRaw.trim() || nextRaw.trim().startsWith('#')) { i++; continue; }
+                  if (nextRaw.search(/\S/) > indent) {
+                    elseBody.push(nextRaw);
+                    i++;
+                  } else break;
+                }
+              }
+              execBlock(cond ? ifBody : elseBody);
+              continue;
+            }
+
+            const printMatch = stripped.match(/^print\((.*)\)$/);
+            if (printMatch) {
+              const argsRaw = printMatch[1].trim();
+              if (!argsRaw) {
+                outputs.push('');
+              } else {
+                const parts = splitTopLevelArgs(argsRaw);
+                outputs.push(parts.map(p => evalExpr(p)).join(' '));
+              }
+              i++;
+              continue;
+            }
+
+            const augMatch = stripped.match(/^([a-zA-Z_]\w*)\s*(\+=|-=|\*=)\s*(.+)$/);
+            if (augMatch) {
+              const [, v, op, rhs] = augMatch;
+              if (!(v in env)) throw new Error(`NameError: name '${v}' is not defined`);
+              const rVal = evalExpr(rhs);
+              if (op === '+=') env[v] += rVal;
+              else if (op === '-=') env[v] -= rVal;
+              else if (op === '*=') env[v] *= rVal;
+              i++;
+              continue;
+            }
+
+            const assignMatch = stripped.match(/^([a-zA-Z_]\w*)\s*=\s*(.+)$/);
+            if (assignMatch) {
+              const [, v, rhs] = assignMatch;
+              env[v] = evalExpr(rhs);
+              i++;
+              continue;
+            }
+
+            i++;
+          }
+        };
+
+        execBlock(lines);
+        return { stdout: outputs.join('\n'), error: null };
+      } catch (err) {
+        return { stdout: '', error: err.message };
+      }
+    }
+
+    function splitTopLevelArgs(str) {
+      const parts = [];
+      let current = '';
+      let inQuote = null;
+      let depth = 0;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        if ((ch === '"' || ch === "'") && str[i - 1] !== '\\') {
+          inQuote = inQuote === ch ? null : (inQuote || ch);
+        } else if (!inQuote) {
+          if (ch === '[' || ch === '(') depth++;
+          else if (ch === ']' || ch === ')') depth--;
+          else if (ch === ',' && depth === 0) {
+            parts.push(current.trim());
+            current = '';
+            continue;
+          }
+        }
+        current += ch;
+      }
+      if (current.trim()) parts.push(current.trim());
+      return parts;
+    }
+
+    // --- B. JavaScript Sandboxed Execution ---
+    function runJavaScriptCode(code) {
+      const logs = [];
+      const mockConsole = {
+        log: (...args) => logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '))
+      };
+      try {
+        const fn = new Function('console', `"use strict";\n${code}`);
+        fn(mockConsole);
+        return { stdout: logs.join('\n'), error: null };
+      } catch (err) {
+        return { stdout: logs.join('\n'), error: `${err.name}: ${err.message}` };
+      }
+    }
+
+    // --- C. Rust Playground API + Built-In Offline Subset Runner ---
+    async function runRustCode(code) {
+      if (!code.includes('fn main()')) {
+        return { stdout: '', error: 'error[E0601]: `main` function not found in crate' };
+      }
+      if (/\bprintln\s*\(/.test(code)) {
+        return { stdout: '', error: 'error[E0423]: expected function, found macro `println` — help: use `println!(...)`' };
+      }
+
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        const resp = await fetch('https://play.rust-lang.org/execute', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            channel: 'stable',
+            mode: 'debug',
+            edition: '2021',
+            crateType: 'bin',
+            tests: false,
+            code
+          })
+        });
+        clearTimeout(timeout);
+
+        if (resp.ok) {
+          const data = await resp.json();
+          if (!data.success) {
+            return { stdout: data.stdout || '', error: data.stderr || 'Compilation failed.' };
+          }
+          return { stdout: data.stdout || '', error: null };
+        }
+      } catch {
+        // Silently fall back to offline Rust evaluator
+      }
+
+      return runBuiltInMiniRust(code);
+    }
+
+    function runBuiltInMiniRust(code) {
+      try {
+        const bodyMatch = code.match(/fn\s+main\s*\(\s*\)\s*\{([\s\S]*)\}/);
+        if (!bodyMatch) return { stdout: '', error: 'Syntax error: invalid fn main() block' };
+        const body = bodyMatch[1];
+
+        const vars = {};
+        const outputs = [];
+        const cleaned = body.replace(/\/\/.*$/gm, '');
+
+        const expanded = cleaned.replace(
+          /for\s+([a-zA-Z_]\w*)\s+in\s+([^\{\n]+)\{([^\}]*)\}/g,
+          (_, iterVar, rangeExpr, loopBody) => {
+            const r = rangeExpr.trim();
+            let items = [];
+            const incMatch = r.match(/^(\d+)\.\.=(\d+)$/);
+            const excMatch = r.match(/^(\d+)\.\.(\d+)$/);
+            if (incMatch) {
+              for (let k = Number(incMatch[1]); k <= Number(incMatch[2]); k++) items.push(k);
+            } else if (excMatch) {
+              for (let k = Number(excMatch[1]); k < Number(excMatch[2]); k++) items.push(k);
+            } else {
+              items = `__ITER__${r}__`;
+            }
+            if (Array.isArray(items)) {
+              return items.map(v => `let ${iterVar} = ${v}; ${loopBody}`).join('\n');
+            }
+            return `/*ARR_LOOP:${iterVar}:${r}:${loopBody}*/`;
+          }
+        );
+
+        const evalRustExpr = (expr) => {
+          let e = expr.trim();
+          if (e.startsWith('[') && e.endsWith(']')) {
+            return e.slice(1, -1).split(',').map(x => evalRustExpr(x));
+          }
+          const keys = Object.keys(vars);
+          const vals = keys.map(k => vars[k].val);
+          const fn = new Function(...keys, `return (${e});`);
+          return fn(...vals);
+        };
+
+        const execStatements = (stmtsStr) => {
+          const arrLoopRegex = /\/\*ARR_LOOP:([a-zA-Z_]\w*):([a-zA-Z_]\w*):([\s\S]*?)\*\//g;
+          stmtsStr = stmtsStr.replace(arrLoopRegex, (_, iterVar, arrName, loopBody) => {
+            const arr = vars[arrName]?.val || [];
+            return arr.map(v => `let ${iterVar} = ${JSON.stringify(v)}; ${loopBody}`).join('\n');
+          });
+
+          stmtsStr = stmtsStr.replace(/if\s+([^{]+)\{([^}]*)\}/g, (_, cond, inner) => {
+            if (evalRustExpr(cond)) {
+              execStatements(inner);
+            }
+            return '';
+          });
+
+          const rawStmts = stmtsStr.split(';').map(s => s.trim()).filter(Boolean);
+          for (const stmt of rawStmts) {
+            if ((stmt.match(/\blet\b/g) || []).length > 1) {
+              throw new Error('error: expected `;` after `let` binding');
+            }
+
+            const letMatch = stmt.match(/^let\s+(mut\s+)?([a-zA-Z_]\w*)(?:\s*:\s*[^=]+)?\s*=\s*(.+)$/);
+            if (letMatch) {
+              const isMut = Boolean(letMatch[1]);
+              const name = letMatch[2];
+              const val = evalRustExpr(letMatch[3]);
+              vars[name] = { val, mut: isMut };
+              continue;
+            }
+
+            const printMatch = stmt.match(/^println!\(\s*"([^"]*)"(?:\s*,\s*(.+))?\s*\)$/);
+            if (printMatch) {
+              let fmt = printMatch[1];
+              const args = printMatch[2] ? splitTopLevelArgs(printMatch[2]).map(a => evalRustExpr(a)) : [];
+              let argIdx = 0;
+              fmt = fmt.replace(/\{\}/g, () => (argIdx < args.length ? args[argIdx++] : '{}'));
+              outputs.push(fmt);
+              continue;
+            }
+
+            const mutMatch = stmt.match(/^([a-zA-Z_]\w*)\s*(\+=|-=|\*=|=)\s*(.+)$/);
+            if (mutMatch) {
+              const [, name, op, rhs] = mutMatch;
+              if (!vars[name]) throw new Error(`error[E0425]: cannot find value \`${name}\` in this scope`);
+              if (!vars[name].mut) {
+                throw new Error(`error[E0384]: cannot assign twice to immutable variable \`${name}\` — help: consider making this binding mutable: \`mut ${name}\``);
+              }
+              const rVal = evalRustExpr(rhs);
+              if (op === '+=') vars[name].val += rVal;
+              else if (op === '-=') vars[name].val -= rVal;
+              else if (op === '*=') vars[name].val *= rVal;
+              else vars[name].val = rVal;
+            }
+          }
+        };
+
+        execStatements(expanded);
+        return { stdout: outputs.join('\n'), error: null };
+      } catch (err) {
+        return { stdout: '', error: err.message };
+      }
+    }
+
+    // =========================================================================
+    // 7. VERIFIABLE END-OF-LESSON PNG BADGE GENERATOR
+    // =========================================================================
+    function computeVerificationHash(email, lessonId) {
+      const seed = `${email.toLowerCase().trim()}|CSE1010|L${lessonId}`;
+      let h1 = 0x811c9dc5;
+      for (let i = 0; i < seed.length; i++) {
+        h1 ^= seed.charCodeAt(i);
+        h1 = Math.imul(h1, 0x01000193);
+      }
+      const hex = (h1 >>> 0).toString(16).toUpperCase().padStart(6, '0').slice(0, 6);
+      return `CSE10-L${String(lessonId).padStart(2, '0')}-${hex}`;
+    }
+
+    function renderLessonCompleteBadge(container, lesson) {
+      const hash = computeVerificationHash(appState.email, lesson.id);
+      const timestamp = new Date().toLocaleString('en-CA', {
+        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+
+      container.innerHTML = `
+        <div class="text-center max-w-xl mx-auto py-2">
+          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-xs uppercase tracking-wider mb-3">
+            <span>🎉</span> Lesson ${lesson.id} Mastered!
+          </div>
+          <h3 class="text-2xl sm:text-3xl font-black text-slate-800 mb-2">
+            Verifiable Achievement Badge
+          </h3>
+          <p class="text-sm text-slate-500 mb-5">
+            Download your stamped PNG certificate below to submit in Google Classroom or show your teacher.
+          </p>
+
+          <div class="bg-slate-100 p-3 rounded-3xl border-2 border-slate-200 mb-5 flex justify-center">
+            <canvas id="badge-canvas" width="760" height="420" class="w-full max-w-[600px] h-auto rounded-2xl shadow-md"></canvas>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <button type="button" onclick="downloadBadgePng(${lesson.id})" class="btn-3d btn-green px-6 py-3.5 rounded-2xl font-extrabold text-sm uppercase tracking-wide flex items-center gap-2">
+              <span>⬇️</span> Download PNG Badge
+            </button>
+            <button type="button" onclick="navigateTo('path')" class="btn-3d btn-blue px-6 py-3.5 rounded-2xl font-extrabold text-sm uppercase tracking-wide">
+              Continue Learning Path →
+            </button>
+          </div>
+        </div>
+      `;
+
+      drawBadgeOnCanvas(lesson, hash, timestamp);
+    }
+
+    function drawBadgeOnCanvas(lesson, hash, timestamp) {
+      const canvas = document.getElementById('badge-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+
+      const theme = lesson.arc === 'python'
+        ? { primary: '#1CB0F6', label: 'PYTHON ARC' }
+        : lesson.arc === 'javascript'
+        ? { primary: '#FF9600', label: 'JAVASCRIPT ARC' }
+        : { primary: '#CE422B', label: 'RUST ARC' };
+
+      ctx.fillStyle = '#0F172A';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = theme.primary;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(18, 18, W - 36, H - 36);
+
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(30, 30, W - 60, H - 60);
+
+      ctx.fillStyle = theme.primary;
+      ctx.beginPath();
+      ctx.roundRect(52, 50, 210, 34, 17);
+      ctx.fill();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 14px Inter, sans-serif';
+      ctx.fillText(`CSE1010 • ${theme.label}`, 72, 72);
+
+      ctx.fillStyle = '#1E293B';
+      ctx.beginPath();
+      ctx.roundRect(W - 285, 50, 233, 34, 12);
+      ctx.fill();
+      ctx.fillStyle = '#38BDF8';
+      ctx.font = '700 13px "JetBrains Mono", monospace';
+      ctx.fillText(`ID: ${hash}`, W - 268, 72);
+
+      ctx.fillStyle = '#58CC02';
+      ctx.beginPath();
+      ctx.arc(110, 185, 54, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 32px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`L${lesson.id}`, 110, 196);
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '700 14px Inter, sans-serif';
+      ctx.fillText('CERTIFICATE OF COMPLETION', 190, 145);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 28px Inter, sans-serif';
+      const titleText = lesson.title.length > 32 ? lesson.title.slice(0, 30) + '…' : lesson.title;
+      ctx.fillText(titleText, 190, 182);
+
+      ctx.fillStyle = '#CBD5E1';
+      ctx.font = '500 15px Inter, sans-serif';
+      ctx.fillText(`Outcomes: ${lesson.outcomes}`, 190, 212);
+
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(52, 265);
+      ctx.lineTo(W - 52, 265);
+      ctx.stroke();
+
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '700 12px Inter, sans-serif';
+      ctx.fillText('AWARDED TO STUDENT', 52, 300);
+      ctx.fillText('COMPLETED ON', W - 260, 300);
+
+      ctx.fillStyle = '#58CC02';
+      ctx.font = '800 20px Inter, sans-serif';
+      ctx.fillText(appState.email, 52, 330);
+
+      ctx.fillStyle = '#E2E8F0';
+      ctx.font = '600 16px Inter, sans-serif';
+      ctx.fillText(timestamp, W - 260, 330);
+
+      ctx.fillStyle = '#64748B';
+      ctx.font = '500 12px Inter, sans-serif';
+      ctx.fillText('Verified via CSE1010: Code Compass • Read Code Before Writing Code', 52, 368);
+    }
+
+    function downloadBadgePng(lessonId) {
+      const canvas = document.getElementById('badge-canvas');
+      if (!canvas) return;
+      const link = document.createElement('a');
+      link.download = `CSE1010-Lesson${String(lessonId).padStart(2, '0')}-Badge.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast('🏆', 'PNG Badge downloaded!');
+    }
+
+    // =========================================================================
+    // 8. OUTCOMES MODAL & HELPERS
+    // =========================================================================
+    function openOutcomesModal() {
+      const body = document.getElementById('outcomes-modal-body');
+      body.innerHTML = LESSONS.map(l => `
+        <div class="p-3.5 rounded-2xl border-2 border-slate-100 bg-slate-50/70 flex items-start justify-between gap-3">
+          <div>
+            <div class="text-xs font-extrabold uppercase tracking-wider ${
+              l.arc === 'python' ? 'text-sky-600' : l.arc === 'javascript' ? 'text-amber-600' : 'text-orange-700'
+            }">
+              Lesson ${l.id} • ${l.langLabel} • Outcomes ${escapeHtml(l.outcomes)}
+            </div>
+            <div class="font-extrabold text-slate-800">${escapeHtml(l.title)}</div>
+            <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(l.subtitle)}</div>
+          </div>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-xl shrink-0 ${
+            appState.completedLessons.includes(l.id)
+              ? 'bg-emerald-100 text-emerald-800'
+              : 'bg-slate-200 text-slate-600'
+          }">
+            ${appState.completedLessons.includes(l.id) ? '✓ Done' : '1 hr'}
+          </span>
+        </div>
+      `).join('');
+      document.getElementById('outcomes-modal').classList.remove('hidden');
+    }
+
+    function closeOutcomesModal() {
+      document.getElementById('outcomes-modal').classList.add('hidden');
+    }
+
+    function showToast(icon, message) {
+      const banner = document.getElementById('toast-banner');
+      document.getElementById('toast-icon').textContent = icon;
+      document.getElementById('toast-message').textContent = message;
+      banner.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => banner.classList.add('hidden'), 3200);
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      if (copy.length > 1 && copy.every((val, idx) => val === arr[idx])) {
+        [copy[0], copy[1]] = [copy[1], copy[0]];
+      }
+      return copy;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
